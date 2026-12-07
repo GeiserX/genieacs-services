@@ -4,7 +4,7 @@ Tools and discounts that pair well with genieacs-services, for wherever you run 
 
 ## Recommended tools
 
-- **[Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB)** — a Linux VPS with root access, to run GenieACS under systemd or Supervisord; **up to 20% off** your first 12+ month plan (code `ZETQINFOOMAB`).
+- **[Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB)** — a Linux VPS with root access, to run GenieACS under systemd or Supervisord; **up to 20% off** your first 12+ month plan (new customers, code `ZETQINFOOMAB`).
 - **[Railway](https://railway.com?referralCode=QfZlHJ)** — run GenieACS as managed containers instead of system services; **$20 credit** when you upgrade to a paid plan.
 
 ## Companion projects
