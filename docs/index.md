@@ -104,6 +104,10 @@ flowchart LR
 - A security problem: the [security policy](https://github.com/GeiserX/genieacs-services/blob/main/SECURITY.md), never a public issue.
 - The GenieACS family: [genieacs-container](https://github.com/GeiserX/genieacs-container) (Docker image and Helm chart), [genieacs-ansible](https://github.com/GeiserX/genieacs-ansible) (Ansible collection), [genieacs-mcp](https://github.com/GeiserX/genieacs-mcp) (MCP server), [genieacs-ha](https://github.com/GeiserX/genieacs-ha) (Home Assistant integration), [genieacs-sim-container](https://github.com/GeiserX/genieacs-sim-container) (the GenieACS simulator in Docker).
 
+## Support this project
+
+genieacs-services is free. Hosting and hardware discounts, CashPilot and the direct ways to back the work are on [Support this project](support.md).
+
 ## License
 
 genieacs-services is released under the [GPL-3.0-or-later](https://github.com/GeiserX/genieacs-services/blob/main/LICENSE) license.
