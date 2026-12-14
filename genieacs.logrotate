@@ -1,0 +1,11 @@
+/var/log/genieacs/*.log /var/log/genieacs/genieacs-debug.yaml {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    create 0640 genieacs genieacs
+    su genieacs genieacs
+}

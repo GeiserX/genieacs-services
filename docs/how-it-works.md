@@ -1,31 +1,42 @@
 # How it works
 
-GenieACS is four Node.js services that share one MongoDB database and nothing else: `genieacs-cwmp` talks TR-069 to devices, `genieacs-nbi` is the REST API for scripts, `genieacs-fs` serves firmware and config files to devices, and `genieacs-ui` is the web interface. Each starts a primary process that forks workers, one per CPU core by default. This repository only decides how those four are started and kept running.
+GenieACS runs as four independent Node.js services that share one MongoDB database. `genieacs-cwmp` talks TR-069 to devices, `genieacs-nbi` serves the REST API, `genieacs-fs` serves firmware and config files, and `genieacs-ui` serves the web interface. Each starts one primary process that forks workers, one per CPU core by default. This repository controls how those four services start, stay sandboxed, and recover.
 
 ## The systemd units
 
-The four units are the ones in GenieACS's [installation guide](https://docs.genieacs.com/en/latest/installation-guide.html), with two lines changed:
+The four units build on GenieACS's [installation guide](https://docs.genieacs.com/en/latest/installation-guide.html) with hardening, automatic restarts, ordering, and an umbrella target.
 
 | Line | Here | GenieACS's guide |
 |---|---|---|
 | `ExecStart` | `/opt/genieacs/bin/genieacs-<service>` | `/usr/bin/genieacs-<service>` |
-| `KillMode` | `process` | not set (systemd's default, `control-group`) |
+| `After` | `network-online.target mongod.service` | `network.target` |
+| `KillMode` | `process` (with `TimeoutStopSec=30`) | not set (`control-group`) |
+| `Restart` | `on-failure` (`RestartSec=5s`) | not set |
+| `LimitNOFILE` | `65536` | not set |
+| Sandboxing | `ProtectSystem=strict`, `NoNewPrivileges=true`, `PrivateTmp=true`, `ProtectHome=true`, empty `CapabilityBoundingSet=` | not set |
+| Group target | `PartOf=genieacs.target` | not set |
 
-What each line does:
+What each section does:
 
-- `After=network.target` orders the start after the network stack has started. It does not wait for an address or a working connection. Nothing orders it after MongoDB, so a service can start while MongoDB is still down; its workers then die and the unit stays `active` (see [Troubleshooting](troubleshooting.md#workers-die-with-mongoserverselectionerror)).
-- `User=genieacs` runs the service without root.
-- `EnvironmentFile=/opt/genieacs/genieacs.env` loads the settings. systemd reads the file as root, before switching user.
-- `KillMode=process` sends the stop signal to the primary process only; the primary takes its workers down with it, so `systemctl stop` leaves nothing running.
-- No `Restart=` line: a service that crashes is marked `failed` and stays down until someone starts it.
-- `WantedBy=default.target`: `systemctl enable` links the unit into `default.target.wants`, so it starts at boot.
+- `After=network-online.target mongod.service` and `Wants=network-online.target` wait for the network to come up and for a local `mongod.service` if installed. Because `mongod.service` is only in `After=`, remote MongoDB installs still start without error.
+- `PartOf=genieacs.target` links stopping and restarting `genieacs.target` to all four services.
+- `User=genieacs` and `Group=genieacs` run each service without root privileges.
+- `LogsDirectory=genieacs` creates `/var/log/genieacs` owned by `genieacs:genieacs` and makes it writable even under `ProtectSystem=strict`.
+- `EnvironmentFile=/opt/genieacs/genieacs.env` loads settings before systemd switches to `genieacs`.
+- `KillMode=process` and `TimeoutStopSec=30` send the stop signal to the primary process so it shuts down its workers cleanly.
+- `Restart=on-failure` and `RestartSec=5s` restart a service that exits with a non-zero status.
+- `LimitNOFILE=65536` raises the open file descriptor limit for deployments with many concurrent CPE connections.
+- Hardening directives (`NoNewPrivileges=true`, `PrivateTmp=true`, `PrivateDevices=true`, `ProtectSystem=strict`, `ProtectHome=true`, `ProtectControlGroups=true`, `ProtectKernelTunables=true`, `ProtectKernelModules=true`, `ProtectKernelLogs=true`, `LockPersonality=true`, `RestrictSUIDSGID=true`, `CapabilityBoundingSet=`) restrict filesystem, kernel, and privilege access without blocking Node.js V8 JIT execution.
+- `WantedBy=multi-user.target genieacs.target` starts the services at boot whether you enable them individually or through `genieacs.target`.
 
 ## The Supervisord config
 
-`supervisord.conf` was written for a container. Its `[supervisord]` section sets `user=genieacs`, so Supervisord itself drops to that user, and `nodaemon=true`, so it stays in the foreground as the container's main process. Each of the four `[program:...]` sections runs one service from `/opt/genieacs/dist/bin/` in `/opt/genieacs`, writes its output to `/var/log/genieacs/genieacs-<service>.log`, and restarts it when it exits (`autorestart=true`).
+`supervisord.conf` supports both standalone container use and system Supervisord drop-in use. Its `[supervisord]` section sets `user=genieacs` and `nodaemon=true`, plus bounded log rotation for Supervisord itself. `[group:genieacs]` groups all four programs so `supervisorctl restart genieacs:*` restarts them together.
 
-[genieacs-container](https://github.com/GeiserX/genieacs-container) clones tag `1.2.16` of this repository, copies the file to `/etc/supervisor/conf.d/genieacs.conf` and runs `supervisord -c` on that file alone. That is the use it was written for. Under a distribution's Supervisord the `[supervisord]` section is a problem: [Usage](usage.md#under-the-system-supervisord) says why and what to change.
+Each `[program:...]` section sets `user=genieacs`, `autostart=true`, `autorestart=true`, `startsecs=5`, `startretries=3`, `stopsignal=TERM`, `stopwaitsecs=30`, `stopasgroup=true`, and `killasgroup=true`. It uses `redirect_stderr=true` with a single `stdout_logfile` (50 MB max, 5 backups) instead of writing stdout and stderr to the same path from two file handles.
+
+[genieacs-container](https://github.com/GeiserX/genieacs-container) runs `supervisord -c` on this file alone. Under a distribution's Supervisord, strip the `[supervisord]` section first as shown in [Usage](usage.md#under-the-system-supervisord).
 
 ## run_with_env.sh
 
-Ten lines: turn on `allexport`, `source` the env file, turn it off, run the command. It gives a Supervisord program the same settings file the systemd units read. It joins the command's arguments into one string and splits it on spaces again, so it suits what the config passes it: a binary path with no arguments.
+`run_with_env.sh` runs with `set -euo pipefail`. It checks the argument count, verifies that the env file exists and is readable, sources the file under `allexport`, and calls `exec "$@"`. Using `exec "$@"` preserves arguments with spaces and hands process control directly to GenieACS so `SIGTERM` reaches it without a lingering shell wrapper.

@@ -2,11 +2,36 @@
 
 ## Project Overview
 
-Systemd/Supervisord service files for GenieACS processes.
+Systemd and Supervisord service files for running GenieACS on bare-metal Linux hosts.
 
 - **Repo:** [GeiserX/genieacs-services](https://github.com/GeiserX/genieacs-services)
-- **Language:** Shell
-- **License:** GPL-3.0
+- **Language:** Shell, systemd unit files, Supervisor INI
+- **License:** GPL-3.0-or-later
+
+## Repository Map
+
+- `genieacs-cwmp.service`, `genieacs-nbi.service`, `genieacs-fs.service`, `genieacs-ui.service`: hardened systemd units for the four GenieACS processes.
+- `genieacs.target`: umbrella systemd target to manage all four services together.
+- `genieacs.env.example`: template environment file (never commit a populated `GENIEACS_UI_JWT_SECRET`).
+- `genieacs.logrotate`: logrotate config for `/var/log/genieacs/`.
+- `supervisord.conf`: standalone and drop-in-ready Supervisord config with `[group:genieacs]`.
+- `run_with_env.sh`: bash wrapper that loads an env file and `exec`s a command.
+- `docs/` and `zensical.toml`: documentation site built with Zensical.
+- `.github/workflows/ci.yml`: validates `run_with_env.sh`, systemd units, `supervisord.conf`, `genieacs.env.example`, and `genieacs.logrotate`.
+- `.github/workflows/docs.yml`: builds and checks the Zensical docs site (`site-check.py`).
+
+## Validation Commands
+
+- Shell linting: `shellcheck -S warning run_with_env.sh`
+- Systemd verification (Linux): `systemd-analyze verify genieacs-*.service genieacs.target`
+- Docs build: `python -m zensical build --clean --strict && python -I .github/scripts/site-check.py site`
+
+## Conventions
+
+- Every `.service` and `.target` file ends with a trailing newline.
+- `genieacs.env.example` keeps `GENIEACS_UI_JWT_SECRET=` empty and `GENIEACS_NBI_INTERFACE=127.0.0.1`.
+- Non-navigated reports under `docs/` (`tidy-report.md`, `user-journeys.md`) must be listed in `exclude_docs` in `zensical.toml` so `site-check.py` passes.
+- Release tags follow `<genieacs-version>-<revision>` (for example, `1.2.16-2`).
 
 ## Security
 

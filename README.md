@@ -13,7 +13,7 @@
 
 <p align="center"><strong>Systemd and Supervisord service files for GenieACS.</strong></p>
 
-If you would rather run GenieACS in Docker or Kubernetes, use [genieacs-container](https://github.com/GeiserX/genieacs-container); these files are for bare-metal installs.
+If you prefer Docker or Kubernetes, use [genieacs-container](https://github.com/GeiserX/genieacs-container). These files are for bare-metal Linux installs.
 
 ## Quick start
 
@@ -21,23 +21,27 @@ On a host where GenieACS is installed under `/opt/genieacs` and a `genieacs` use
 
 ```bash
 git clone https://github.com/GeiserX/genieacs-services && cd genieacs-services
-sudo cp genieacs-*.service /etc/systemd/system/ && sudo systemctl daemon-reload
-sudo systemctl enable --now genieacs-cwmp genieacs-nbi genieacs-fs genieacs-ui
+sudo cp genieacs.env.example /opt/genieacs/genieacs.env
+sudo sed -i "s|^GENIEACS_UI_JWT_SECRET=.*|GENIEACS_UI_JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(128).toString('hex'))")|" /opt/genieacs/genieacs.env
+sudo chown genieacs:genieacs /opt/genieacs/genieacs.env && sudo chmod 600 /opt/genieacs/genieacs.env
+sudo cp genieacs-*.service genieacs.target /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo systemctl enable --now genieacs.target
 ```
 
-Tags `1.2.8` to `1.2.16` ship a `genieacs-fs.service` that starts `genieacs-cwmp` by mistake. Take tag `1.2.16-1` or `main`.
+Tags `1.2.8` to `1.2.16` ship a `genieacs-fs.service` that starts `genieacs-cwmp` by mistake. Use tag `1.2.16-2` or `main`.
 
-Follow the logs with `journalctl -f -u genieacs-cwmp`. Installing GenieACS where the units look for it, and checking that the four services answer, is in [Getting started](https://geiserx.github.io/genieacs-services/getting-started/). The Supervisord config needs one change before it goes under your distribution's Supervisord. [Usage](https://geiserx.github.io/genieacs-services/usage/#under-the-system-supervisord) has it.
+Follow the logs with `journalctl -f -u genieacs-cwmp`. Full setup instructions, including optional log rotation with [genieacs.logrotate](genieacs.logrotate), are in [Getting started](https://geiserx.github.io/genieacs-services/getting-started/). The Supervisord config needs its `[supervisord]` block removed before it goes under your distribution's Supervisord. [Usage](https://geiserx.github.io/genieacs-services/usage/#under-the-system-supervisord) has the exact command.
 
 ## Documentation
 
 The full documentation is at [geiserx.github.io/genieacs-services](https://geiserx.github.io/genieacs-services/).
 
-- [Getting started](https://geiserx.github.io/genieacs-services/getting-started/): install GenieACS where the units look for it, copy the units, check that the four services answer
-- [Usage](https://geiserx.github.io/genieacs-services/usage/): day-to-day systemd commands, updating the files, the two ways to run the Supervisord config, which tag targets which GenieACS version
-- [Configuration](https://geiserx.github.io/genieacs-services/configuration/): the paths and user each file expects, a different install path, the GenieACS environment file
-- [How it works](https://geiserx.github.io/genieacs-services/how-it-works/): what each line of the units and the Supervisord config does, and how the units differ from GenieACS's guide
-- [Troubleshooting](https://geiserx.github.io/genieacs-services/troubleshooting/): symptoms seen on a real install, their cause and the fix
+- [Getting started](https://geiserx.github.io/genieacs-services/getting-started/): install GenieACS where the units look for it, copy the units and env file, and check that the four services answer
+- [Usage](https://geiserx.github.io/genieacs-services/usage/): day-to-day systemd and `genieacs.target` commands, log rotation, updating the files, the two ways to run Supervisord, and version tags
+- [Configuration](https://geiserx.github.io/genieacs-services/configuration/): the paths, hardening, and user each file expects, a different install path, and the GenieACS environment file
+- [How it works](https://geiserx.github.io/genieacs-services/how-it-works/): what each line of the units, `genieacs.target`, `supervisord.conf`, and `run_with_env.sh` does
+- [Troubleshooting](https://geiserx.github.io/genieacs-services/troubleshooting/): symptoms seen on a real install, their cause, and the fix
+- [Changelog](CHANGELOG.md): changes in each release
 
 ## Related projects
 
