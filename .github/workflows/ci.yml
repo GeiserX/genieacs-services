@@ -115,7 +115,7 @@ jobs:
           tmp_conf="$(mktemp)"
           trap 'rm -f "$tmp_conf"' EXIT
           awk '/^\[supervisord\]/{skip=1; next} /^\[/{skip=0} !skip' supervisord.conf > "$tmp_conf"
-          sudo cp "$tmp_conf" /etc/supervisor/conf.d/genieacs.conf
+          sudo install -m 0644 "$tmp_conf" /etc/supervisor/conf.d/genieacs.conf
           python3 - <<'PY'
           from supervisor.options import ServerOptions
           opts = ServerOptions()
