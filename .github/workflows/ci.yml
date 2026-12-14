@@ -135,5 +135,5 @@ jobs:
           grep -qx 'GENIEACS_UI_JWT_SECRET=' genieacs.env.example
           # Default NBI binding is loopback
           grep -qx 'GENIEACS_NBI_INTERFACE=127.0.0.1' genieacs.env.example
-          # Logrotate syntax check
-          logrotate -d genieacs.logrotate
+          # Logrotate syntax check (sudo needed for `su genieacs genieacs`)
+          sudo logrotate -d genieacs.logrotate
