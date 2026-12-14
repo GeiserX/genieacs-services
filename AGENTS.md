@@ -1,5 +1,23 @@
 # Agent Instructions
 
+## Repository Map
+
+- `genieacs-{cwmp,nbi,fs,ui}.service`: hardened systemd units for the four GenieACS processes.
+- `genieacs.target`: umbrella systemd target to manage all four services together.
+- `genieacs.env.example`: safe template environment file (`GENIEACS_UI_JWT_SECRET=` empty, `GENIEACS_NBI_INTERFACE=127.0.0.1`).
+- `genieacs.logrotate`: logrotate config for `/var/log/genieacs/`.
+- `supervisord.conf`: standalone and drop-in-ready Supervisord config with `[group:genieacs]`.
+- `run_with_env.sh`: bash wrapper that loads an env file and `exec`s a command.
+- `docs/` and `zensical.toml`: documentation site built with Zensical (`docs/tidy-report.md` and `docs/user-journeys.md` are excluded from the site via `exclude_docs`).
+- `.github/workflows/ci.yml`: validates `run_with_env.sh`, systemd units, `supervisord.conf`, `genieacs.env.example`, and `genieacs.logrotate`.
+- `.github/workflows/docs.yml`: builds and checks the Zensical docs site (`site-check.py`).
+
+## Validation Commands
+
+- `shellcheck -S warning run_with_env.sh`
+- `systemd-analyze verify genieacs-*.service genieacs.target` (on Linux with `genieacs` user and stub binaries)
+- `python -m zensical build --clean --strict && python -I .github/scripts/site-check.py site`
+
 This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
 
 > **Architecture in one line:** Issues live in a local Dolt database
