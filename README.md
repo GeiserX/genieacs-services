@@ -60,4 +60,6 @@ If you are choosing where to run GenieACS, these pair well with genieacs-service
 
 ## License
 
-[GPL-3.0-or-later](LICENSE)
+Open-source use is licensed under [GPL-3.0-or-later](LICENSE).
+
+**Commercial Licensing:** Want to embed or bundle this project inside a closed-source or proprietary product without GPL-3.0 copyleft obligations? Commercial licenses are available — contact [acsdesk@protonmail.com](mailto:acsdesk@protonmail.com).

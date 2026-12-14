@@ -115,7 +115,7 @@ jobs:
           tmp_conf="$(mktemp)"
           trap 'rm -f "$tmp_conf"' EXIT
           awk '/^\[supervisord\]/{skip=1; next} /^\[/{skip=0} !skip' supervisord.conf > "$tmp_conf"
-          sudo cp "$tmp_conf" /etc/supervisor/conf.d/genieacs.conf
+          sudo install -m 0644 "$tmp_conf" /etc/supervisor/conf.d/genieacs.conf
           python3 - <<'PY'
           from supervisor.options import ServerOptions
           opts = ServerOptions()
@@ -135,5 +135,6 @@ jobs:
           grep -qx 'GENIEACS_UI_JWT_SECRET=' genieacs.env.example
           # Default NBI binding is loopback
           grep -qx 'GENIEACS_NBI_INTERFACE=127.0.0.1' genieacs.env.example
-          # Logrotate syntax check
-          logrotate -d genieacs.logrotate
+          # Logrotate syntax check (install as root:root 0644 so logrotate accepts owner)
+          sudo install -o root -g root -m 0644 genieacs.logrotate /etc/logrotate.d/genieacs
+          sudo logrotate -d /etc/logrotate.d/genieacs
