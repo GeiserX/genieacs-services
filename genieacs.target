@@ -1,0 +1,8 @@
+[Unit]
+Description=GenieACS Services
+Documentation=https://geiserx.github.io/genieacs-services/
+After=network-online.target mongod.service
+Wants=genieacs-cwmp.service genieacs-nbi.service genieacs-fs.service genieacs-ui.service
+
+[Install]
+WantedBy=multi-user.target

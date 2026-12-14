@@ -1,12 +1,38 @@
 [Unit]
 Description=GenieACS CWMP
-After=network.target
+Documentation=https://geiserx.github.io/genieacs-services/
+After=network-online.target mongod.service
+Wants=network-online.target
+PartOf=genieacs.target
 
 [Service]
+Type=simple
 User=genieacs
+Group=genieacs
+WorkingDirectory=/opt/genieacs
 EnvironmentFile=/opt/genieacs/genieacs.env
 ExecStart=/opt/genieacs/bin/genieacs-cwmp
 KillMode=process
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+LogsDirectory=genieacs
+LogsDirectoryMode=0750
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+LockPersonality=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target genieacs.target
