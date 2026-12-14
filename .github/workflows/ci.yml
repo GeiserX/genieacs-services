@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate services, configs, and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck supervisor logrotate systemd
+
+      - name: Lint run_with_env.sh with ShellCheck
+        run: shellcheck -S warning run_with_env.sh
+
+      - name: Test run_with_env.sh behaviour
+        run: |
+          set -euo pipefail
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
+
+          cat > "$tmp_dir/test.env" <<'EOF'
+          TEST_VAR=hello
+          QUOTED_VAR="hello world"
+          EOF
+
+          # Valid env file and arguments with spaces
+          out="$(./run_with_env.sh "$tmp_dir/test.env" bash -c 'printf "%s|%s|%s\n" "$TEST_VAR" "$QUOTED_VAR" "$1"' _ "arg with spaces")"
+          test "$out" = "hello|hello world|arg with spaces"
+
+          # Missing env file exits 1
+          if ./run_with_env.sh "$tmp_dir/missing.env" true 2>/dev/null; then
+            echo "Expected failure for missing env file" >&2
+            exit 1
+          fi
+
+          # Missing arguments exits 2
+          rc=0
+          ./run_with_env.sh "$tmp_dir/test.env" 2>/dev/null || rc=$?
+          test "$rc" -eq 2
+
+      - name: Validate systemd units
+        run: |
+          set -euo pipefail
+          # Create user, paths, and stub binaries so systemd-analyze verify can check ExecStart and User/Group
+          id -u genieacs >/dev/null 2>&1 || sudo useradd --system --no-create-home --user-group genieacs
+          sudo mkdir -p /opt/genieacs/bin /opt/genieacs/ext /var/log/genieacs
+          sudo cp genieacs.env.example /opt/genieacs/genieacs.env
+          for svc in cwmp nbi fs ui; do
+            printf '#!/bin/sh\nexit 0\n' | sudo tee "/opt/genieacs/bin/genieacs-${svc}" >/dev/null
+            sudo chmod +x "/opt/genieacs/bin/genieacs-${svc}"
+          done
+          sudo chown -R genieacs:genieacs /opt/genieacs /var/log/genieacs
+
+          # Regression guards: each service runs its own binary and includes hardening directives
+          for svc in cwmp nbi fs ui; do
+            unit="genieacs-${svc}.service"
+            grep -qx "ExecStart=/opt/genieacs/bin/genieacs-${svc}" "$unit"
+            grep -qx "ProtectSystem=strict" "$unit"
+            grep -qx "NoNewPrivileges=true" "$unit"
+            grep -qx "Restart=on-failure" "$unit"
+            grep -qx "User=genieacs" "$unit"
+            test "$(tail -c 1 "$unit" | wc -l)" -eq 1
+          done
+          test "$(tail -c 1 genieacs.target | wc -l)" -eq 1
+
+          # Stage units in a temporary directory and verify with systemd-analyze
+          stage_dir="$(mktemp -d)"
+          trap 'rm -rf "$stage_dir"' EXIT
+          cp genieacs-*.service genieacs.target "$stage_dir/"
+          systemd-analyze verify \
+            "$stage_dir/genieacs-cwmp.service" \
+            "$stage_dir/genieacs-nbi.service" \
+            "$stage_dir/genieacs-fs.service" \
+            "$stage_dir/genieacs-ui.service" \
+            "$stage_dir/genieacs.target"
+
+      - name: Validate supervisord.conf
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /opt/genieacs/dist/bin /var/log/genieacs
+          for svc in cwmp nbi fs ui; do
+            printf '#!/bin/sh\nexit 0\n' | sudo tee "/opt/genieacs/dist/bin/genieacs-${svc}" >/dev/null
+            sudo chmod +x "/opt/genieacs/dist/bin/genieacs-${svc}"
+          done
+          sudo chown -R genieacs:genieacs /opt/genieacs /var/log/genieacs
+
+          # Parse standalone supervisord.conf using Supervisor's own parser
+          python3 - <<'PY'
+          from supervisor.options import ServerOptions
+          opts = ServerOptions()
+          opts.realize(args=['-c', 'supervisord.conf'])
+          names = sorted(p.name for p in opts.process_group_configs)
+          assert names == ['genieacs'], f"Unexpected group names: {names}"
+          progs = sorted(p.name for p in opts.process_group_configs[0].process_configs)
+          assert progs == ['genieacs-cwmp', 'genieacs-fs', 'genieacs-nbi', 'genieacs-ui'], f"Unexpected programs: {progs}"
+          print("Standalone supervisord.conf valid:", progs)
+          PY
+
+          # Verify drop-in config (stripped [supervisord] section) parses cleanly under system supervisor
+          tmp_conf="$(mktemp)"
+          trap 'rm -f "$tmp_conf"' EXIT
+          awk '/^\[supervisord\]/{skip=1; next} /^\[/{skip=0} !skip' supervisord.conf > "$tmp_conf"
+          sudo cp "$tmp_conf" /etc/supervisor/conf.d/genieacs.conf
+          python3 - <<'PY'
+          from supervisor.options import ServerOptions
+          opts = ServerOptions()
+          opts.realize(args=['-c', '/etc/supervisor/supervisord.conf'])
+          groups = {g.name: sorted(p.name for p in g.process_configs) for g in opts.process_group_configs}
+          assert 'genieacs' in groups, f"genieacs group missing: {groups}"
+          assert groups['genieacs'] == ['genieacs-cwmp', 'genieacs-fs', 'genieacs-nbi', 'genieacs-ui']
+          print("System drop-in supervisord config valid:", groups['genieacs'])
+          PY
+
+      - name: Validate genieacs.env.example and genieacs.logrotate
+        run: |
+          set -euo pipefail
+          # Valid bash syntax
+          bash -n genieacs.env.example
+          # Never ship a hardcoded JWT secret
+          grep -qx 'GENIEACS_UI_JWT_SECRET=' genieacs.env.example
+          # Default NBI binding is loopback
+          grep -qx 'GENIEACS_NBI_INTERFACE=127.0.0.1' genieacs.env.example
+          # Logrotate syntax check
+          logrotate -d genieacs.logrotate
