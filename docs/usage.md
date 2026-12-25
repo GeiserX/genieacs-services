@@ -1,3 +1,8 @@
+---
+title: "Manage services with systemd, Supervisord, and logrotate"
+description: "Start, stop, update, and rotate logs for all four GenieACS services via genieacs.target, run standalone or system Supervisord, and use run_with_env.sh."
+---
+
 # Usage
 
 This page covers day-to-day commands for the four services, log rotation, updating the files, the two ways to run Supervisord, and which tag targets which GenieACS version. Installing is in [Getting started](getting-started.md). The paths each file expects are in [Configuration](configuration.md).

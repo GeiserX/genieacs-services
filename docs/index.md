@@ -1,4 +1,6 @@
 ---
+title: "GenieACS systemd units and Supervisord config for Linux"
+description: "Hardened systemd units, umbrella target, logrotate config, env template, and Supervisord config to run GenieACS cwmp, nbi, fs, and ui on Linux hosts."
 hide:
   - navigation
 ---

@@ -1,3 +1,8 @@
+---
+title: "Fix port 7567, MongoDB, 203/EXEC, and Supervisord errors"
+description: "Resolve genieacs-fs binding errors, MongoServerSelectionError, status 203/EXEC, Supervisor PermissionError, missing supervisorctl section, and env quoting."
+---
+
 # Troubleshooting
 
 Each entry below was verified on Ubuntu 24.04 with systemd, Supervisor 4.2.5, and GenieACS 1.2.16.
