@@ -1,3 +1,8 @@
+---
+title: "Linux VPS hosting, managed containers, and discounts"
+description: "Recommended Linux VPS with root access for systemd or Supervisord, managed container hosting for GenieACS, companion projects, and ways to support."
+---
+
 # Useful tools & discounts
 
 Tools and discounts that pair well with genieacs-services, for wherever you run GenieACS.

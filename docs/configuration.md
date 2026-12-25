@@ -1,3 +1,8 @@
+---
+title: "Paths, install directories, hardening, and genieacs.env"
+description: "Compare systemd and Supervisord paths, adapt ExecStart for custom npm installs, configure GENIEACS_* variables, and keep NBI bound to 127.0.0.1."
+---
+
 # Configuration
 
 The service files define where GenieACS lives, which user runs it, how systemd sandboxes it, and where its settings come from. GenieACS's own settings live in `/opt/genieacs/genieacs.env`.

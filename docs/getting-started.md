@@ -1,3 +1,8 @@
+---
+title: "Install GenieACS systemd units, env file, and logrotate"
+description: "Install GenieACS under /opt/genieacs, generate GENIEACS_UI_JWT_SECRET, enable genieacs.target with systemd, configure logrotate, and verify ports."
+---
+
 # Getting started
 
 These files run GenieACS on a Linux host. They do not install GenieACS itself. This page installs GenieACS 1.2.16 where the systemd units expect it, starts the four services with `genieacs.target`, and checks that they answer.

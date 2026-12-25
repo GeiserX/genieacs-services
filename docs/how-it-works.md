@@ -1,3 +1,8 @@
+---
+title: "Systemd sandboxing, Supervisord groups, and run_with_env.sh"
+description: "Line-by-line breakdown of systemd hardening directives, KillMode, LimitNOFILE, Supervisord log rotation and process groups, and exec in run_with_env.sh."
+---
+
 # How it works
 
 GenieACS runs as four independent Node.js services that share one MongoDB database. `genieacs-cwmp` talks TR-069 to devices, `genieacs-nbi` serves the REST API, `genieacs-fs` serves firmware and config files, and `genieacs-ui` serves the web interface. Each starts one primary process that forks workers, one per CPU core by default. This repository controls how those four services start, stay sandboxed, and recover.
