@@ -1,6 +1,6 @@
 ---
 title: "Manage services with systemd, Supervisord, and logrotate"
-description: "Start, stop, update, and rotate logs for all four GenieACS services via genieacs.target, run standalone or system Supervisord, and use run_with_env.sh."
+description: "Start, stop and update all four GenieACS services with genieacs.target, set up log rotation with logrotate, run Supervisord, and use run_with_env.sh."
 ---
 
 # Usage
